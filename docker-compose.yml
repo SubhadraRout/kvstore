@@ -1,0 +1,36 @@
+# 3-node KVStore cluster on one host (optional).
+#   docker compose up --build
+#   docker compose exec node-a /app/kv_cli --host node-a --port 7001 PUT user:42 alice
+#   docker compose exec node-b /app/kv_cli --host node-b --port 7001 GET user:42
+services:
+  node-a:
+    build: .
+    command: ["--config", "/config/node_a.conf"]
+    volumes:
+      - ./config/docker/node_a.conf:/config/node_a.conf:ro
+      - node-a-data:/data
+    ports:
+      - "7001:7001"
+
+  node-b:
+    build: .
+    command: ["--config", "/config/node_b.conf"]
+    volumes:
+      - ./config/docker/node_b.conf:/config/node_b.conf:ro
+      - node-b-data:/data
+    ports:
+      - "7002:7001"
+
+  node-c:
+    build: .
+    command: ["--config", "/config/node_c.conf"]
+    volumes:
+      - ./config/docker/node_c.conf:/config/node_c.conf:ro
+      - node-c-data:/data
+    ports:
+      - "7003:7001"
+
+volumes:
+  node-a-data:
+  node-b-data:
+  node-c-data:

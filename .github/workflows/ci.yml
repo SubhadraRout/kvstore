@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests:
+    name: unit tests (${{ matrix.sanitizer }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [none, address, thread]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          FLAGS=""
+          if [ "${{ matrix.sanitizer }}" = "address" ]; then
+            FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          fi
+          if [ "${{ matrix.sanitizer }}" = "thread" ]; then
+            FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+          fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="$FLAGS"
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+  integration:
+    name: cluster integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Run integration scenarios
+        run: python3 tests/integration/run_integration.py --build-dir build
