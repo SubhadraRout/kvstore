@@ -308,8 +308,9 @@ this to test flaky networks and concurrent updates.
 | E7 | Key balance on the ring with 1, 5 and 150 virtual nodes per node |
 
 Results are written to `bench/results/results.json` and `results.md`, and plotted
-to `bench/charts/`. The README lists the measured results and explains that
-E1, E3 and E6 were not completed on the 2 vCPU sandbox used for the run.
+to `bench/charts/`. The README lists the measured results. E2, E4, E5 and E7
+were measured on a 2 vCPU cloud sandbox; E1, E3 and E6 were measured later on
+an 8 vCPU WSL2 Ubuntu machine. Each experiment block records its own machine.
 
 ## 14. Limitations and future work
 
