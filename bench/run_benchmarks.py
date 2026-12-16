@@ -612,17 +612,39 @@ def machine_info():
     return lines
 
 
+BLOCK_KEYS = {
+    "E1": "E1_baseline",
+    "E2": "E2_workloads",
+    "E3": "E3_quorums",
+    "E4": "E4_fsync",
+    "E5": "E5_scaling",
+    "E6": "E6_failure",
+    "E7": "E7_balance",
+}
+
+
+def machine_note(section):
+    """Markdown line for a section's own machine, if it records one."""
+    m = section.get("machine")
+    if not m:
+        return []
+    return [f"Machine: {m.get('cpu_count')} vCPU, {m.get('mem_total_gib')} GiB RAM, "
+            f"{m.get('compiler', '')} ({m.get('platform', '')})", ""]
+
+
 def write_markdown(results):
     md = ["# Benchmark results", ""]
-    md.append(f"Machine: {results['machine']['cpu_count']} vCPU, "
+    md.append(f"Machine (latest run): {results['machine']['cpu_count']} vCPU, "
               f"{results['machine']['mem_total_gib']} GiB RAM, "
               f"{results['machine'].get('compiler', '')}")
     md.append("")
     md.append("All nodes run as local processes on one machine; clients talk over localhost. "
-              "Cache is warm (a warm-up run precedes each measurement).")
+              "Cache is warm (a warm-up run precedes each measurement). "
+              "Sections with their own Machine line were run on a different machine.")
     md.append("")
     if "E1_baseline" in results:
         md += ["## E1 Baseline (3 nodes, W=2, R=2, 50/50)", ""]
+        md += machine_note(results["E1_baseline"])
         md.append(md_table(
             ["Threads", "Throughput (ops/s)", "p50 (ms)", "p95 (ms)", "p99 (ms)"],
             [[r["threads"], r["throughput_ops_s"], r["p50_ms"], r["p95_ms"], r["p99_ms"]]
@@ -631,6 +653,7 @@ def write_markdown(results):
         md.append("")
     if "E2_workloads" in results:
         md += ["## E2 Workloads (16 threads)", ""]
+        md += machine_note(results["E2_workloads"])
         md.append(md_table(
             ["Workload", "Key dist", "Throughput (ops/s)", "p50 (ms)", "p95 (ms)", "p99 (ms)", "Errors"],
             [[r["workload"], r["dist"], r["throughput_ops_s"], r["p50_ms"], r["p95_ms"], r["p99_ms"], r["ops_err"]]
@@ -639,6 +662,7 @@ def write_markdown(results):
         md.append("")
     if "E3_quorums" in results:
         md += ["## E3 Quorum settings (16 threads, 50/50)", ""]
+        md += machine_note(results["E3_quorums"])
         md.append(md_table(
             ["W", "R", "Healthy ops/s", "Healthy p99 (ms)", "1 node down ops/s", "1 node down error rate"],
             [[r["W"], r["R"], r["healthy_throughput_ops_s"], r["healthy_p99_ms"],
@@ -648,6 +672,7 @@ def write_markdown(results):
         md.append("")
     if "E4_fsync" in results:
         md += ["## E4 Fsync policy (8 threads, 100% writes)", ""]
+        md += machine_note(results["E4_fsync"])
         md.append(md_table(
             ["Policy", "Interval (ms)", "Write throughput (ops/s)", "p50 (ms)", "p99 (ms)"],
             [[r["fsync_policy"], r["interval_ms"] or "-", r["write_throughput_ops_s"], r["p50_ms"], r["p99_ms"]]
@@ -656,6 +681,7 @@ def write_markdown(results):
         md.append("")
     if "E5_scaling" in results:
         md += ["## E5 Scaling: 3 vs 5 nodes", ""]
+        md += machine_note(results["E5_scaling"])
         md.append(md_table(
             ["Nodes", "Throughput (ops/s)", "p50 (ms)", "p95 (ms)", "p99 (ms)"],
             [[r["nodes"], r["throughput_ops_s"], r["p50_ms"], r["p95_ms"], r["p99_ms"]]
@@ -665,6 +691,7 @@ def write_markdown(results):
     if "E6_failure" in results:
         e6 = results["E6_failure"]
         md += ["## E6 Failure: kill -9 one node under load", ""]
+        md += machine_note(e6)
         md.append(md_table(
             ["Metric", "Value"],
             [
@@ -683,6 +710,7 @@ def write_markdown(results):
         md.append("")
     if "E7_balance" in results:
         md += ["## E7 Key balance with and without virtual nodes (5 nodes, 100k keys)", ""]
+        md += machine_note(results["E7_balance"])
         md.append(md_table(
             ["Vnodes per node", "Std dev of share", "Min share", "Max share"],
             [[r["vnodes"], r["stddev_share"], r["min_share"], r["max_share"]]
@@ -725,11 +753,16 @@ def main():
         print(f"[{key}]")
         t0 = time.time()
         experiments[key](results, args.quick)
+        block = results.get(BLOCK_KEYS.get(key, ""))
+        if isinstance(block, dict):
+            block["machine"] = results["machine"]
         print(f"  done in {time.time() - t0:.1f}s")
 
     out_json = RESULTS_DIR / "results.json"
     if args.only and out_json.exists():
-        # Merge partial runs into the previous results.
+        # Merge partial runs into the previous results. Each experiment block
+        # records the machine that produced it; the top-level machine is the
+        # machine of the latest run.
         prev = json.loads(out_json.read_text())
         prev.update(results)
         results = prev

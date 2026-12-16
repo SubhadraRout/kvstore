@@ -1,12 +1,12 @@
 {
   "machine": {
-    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
-    "cpu_count": 2,
-    "mem_total_gib": 4.0,
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "cpu_count": 8,
+    "mem_total_gib": 3.72,
     "topology": "all nodes run as separate processes on the same machine, clients on localhost",
     "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
   },
-  "timestamp": "2026-12-16T09:49:16Z",
+  "timestamp": "2026-12-16T10:11:14Z",
   "E4_fsync": {
     "config": "3 nodes, W=2, R=2, 8 threads, 100% writes, 100B values, request timeout 5 s",
     "rows": [
@@ -26,7 +26,14 @@
         "p99_ms": 35.666,
         "ops_err": 0
       }
-    ]
+    ],
+    "machine": {
+      "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
+      "cpu_count": 2,
+      "mem_total_gib": 4.0,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
   },
   "E7_balance": {
     "config": "5 physical nodes, 100000 keys, primary assignment from the hash ring",
@@ -70,7 +77,14 @@
           "E": 20649
         }
       }
-    ]
+    ],
+    "machine": {
+      "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
+      "cpu_count": 2,
+      "mem_total_gib": 4.0,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
   },
   "E2_workloads": {
     "config": "3 nodes, N=3, W=2, R=2, 16 threads, 100B values, zipf s=1.01, fsync=interval (2 ms)",
@@ -135,7 +149,14 @@
         "p99_ms": 61.521,
         "ops_err": 0
       }
-    ]
+    ],
+    "machine": {
+      "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
+      "cpu_count": 2,
+      "mem_total_gib": 4.0,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
   },
   "E5_scaling": {
     "config": "N=3, W=2, R=2, 16 threads, 50/50, uniform keys, fsync=interval (2 ms) (all nodes on one machine)",
@@ -156,6 +177,266 @@
         "p99_ms": 49.017,
         "ops_err": 0
       }
-    ]
-  }
+    ],
+    "machine": {
+      "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
+      "cpu_count": 2,
+      "mem_total_gib": 4.0,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
+  },
+  "E1_baseline": {
+    "config": "3 nodes, N=3, W=2, R=2, 50/50 read/write, uniform keys, 100B values, fsync=interval (2 ms)",
+    "keys": 10000,
+    "rows": [
+      {
+        "threads": 1,
+        "throughput_ops_s": 741.9,
+        "p50_ms": 0.492,
+        "p95_ms": 5.357,
+        "p99_ms": 6.456,
+        "ops_ok": 2231,
+        "ops_err": 0
+      },
+      {
+        "threads": 2,
+        "throughput_ops_s": 1226.9,
+        "p50_ms": 0.56,
+        "p95_ms": 5.802,
+        "p99_ms": 8.299,
+        "ops_ok": 3684,
+        "ops_err": 0
+      },
+      {
+        "threads": 4,
+        "throughput_ops_s": 1636.8,
+        "p50_ms": 1.065,
+        "p95_ms": 7.815,
+        "p99_ms": 10.933,
+        "ops_ok": 4919,
+        "ops_err": 0
+      },
+      {
+        "threads": 8,
+        "throughput_ops_s": 1882.1,
+        "p50_ms": 3.127,
+        "p95_ms": 11.015,
+        "p99_ms": 16.954,
+        "ops_ok": 5680,
+        "ops_err": 0
+      },
+      {
+        "threads": 16,
+        "throughput_ops_s": 2075.2,
+        "p50_ms": 6.649,
+        "p95_ms": 18.877,
+        "p99_ms": 27.828,
+        "ops_ok": 6233,
+        "ops_err": 0
+      },
+      {
+        "threads": 32,
+        "throughput_ops_s": 1955.2,
+        "p50_ms": 14.428,
+        "p95_ms": 38.343,
+        "p99_ms": 55.646,
+        "ops_ok": 5908,
+        "ops_err": 0
+      }
+    ],
+    "machine": {
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "cpu_count": 8,
+      "mem_total_gib": 3.72,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
+  },
+  "E3_quorums": {
+    "config": "3 nodes, N=3, 16 threads, 50/50, fsync=interval (2 ms), 1 node killed (C) for degraded runs",
+    "rows": [
+      {
+        "W": 1,
+        "R": 1,
+        "healthy_throughput_ops_s": 1980.7,
+        "healthy_p50_ms": 6.114,
+        "healthy_p95_ms": 23.934,
+        "healthy_p99_ms": 41.887,
+        "degraded_throughput_ops_s": 3422.7,
+        "degraded_p50_ms": 3.17,
+        "degraded_p99_ms": 20.488,
+        "degraded_error_rate": 0.0,
+        "degraded_ops_ok": 10305,
+        "degraded_ops_err": 0
+      },
+      {
+        "W": 2,
+        "R": 2,
+        "healthy_throughput_ops_s": 1702.9,
+        "healthy_p50_ms": 7.545,
+        "healthy_p95_ms": 24.203,
+        "healthy_p99_ms": 43.072,
+        "degraded_throughput_ops_s": 2820.4,
+        "degraded_p50_ms": 4.643,
+        "degraded_p99_ms": 23.127,
+        "degraded_error_rate": 0.0,
+        "degraded_ops_ok": 8477,
+        "degraded_ops_err": 0
+      },
+      {
+        "W": 3,
+        "R": 3,
+        "healthy_throughput_ops_s": 1252.7,
+        "healthy_p50_ms": 9.635,
+        "healthy_p95_ms": 35.049,
+        "healthy_p99_ms": 57.561,
+        "degraded_throughput_ops_s": 0.0,
+        "degraded_p50_ms": 0.0,
+        "degraded_p99_ms": 0.0,
+        "degraded_error_rate": 1.0,
+        "degraded_ops_ok": 0,
+        "degraded_ops_err": 831497
+      }
+    ],
+    "machine": {
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "cpu_count": 8,
+      "mem_total_gib": 3.72,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
+  },
+  "E6_failure": {
+    "config": "3 nodes, N=3, W=2, R=2, 8 threads, 50/50, fsync=interval (2 ms), node C killed with SIGKILL ~2s into the run",
+    "kill_at_s": 2.0,
+    "duration_s": 9.05,
+    "ops_ok": 18708,
+    "ops_err": 0,
+    "error_rate": 0.0,
+    "p50_ms": 2.308,
+    "p99_ms": 17.075,
+    "windows": [
+      {
+        "t_s": 0.0,
+        "ops_ok": 754,
+        "ops_err": 0,
+        "avg_ms": 5.3399
+      },
+      {
+        "t_s": 0.5,
+        "ops_ok": 797,
+        "ops_err": 0,
+        "avg_ms": 5.0131
+      },
+      {
+        "t_s": 1.0,
+        "ops_ok": 990,
+        "ops_err": 0,
+        "avg_ms": 4.0329
+      },
+      {
+        "t_s": 1.5,
+        "ops_ok": 813,
+        "ops_err": 0,
+        "avg_ms": 4.9418
+      },
+      {
+        "t_s": 2.0,
+        "ops_ok": 755,
+        "ops_err": 0,
+        "avg_ms": 5.2972
+      },
+      {
+        "t_s": 2.5,
+        "ops_ok": 855,
+        "ops_err": 0,
+        "avg_ms": 4.6354
+      },
+      {
+        "t_s": 3.0,
+        "ops_ok": 1030,
+        "ops_err": 0,
+        "avg_ms": 3.8806
+      },
+      {
+        "t_s": 3.5,
+        "ops_ok": 1604,
+        "ops_err": 0,
+        "avg_ms": 2.4907
+      },
+      {
+        "t_s": 4.0,
+        "ops_ok": 1464,
+        "ops_err": 0,
+        "avg_ms": 2.739
+      },
+      {
+        "t_s": 4.5,
+        "ops_ok": 904,
+        "ops_err": 0,
+        "avg_ms": 4.408
+      },
+      {
+        "t_s": 5.0,
+        "ops_ok": 1005,
+        "ops_err": 0,
+        "avg_ms": 4.018
+      },
+      {
+        "t_s": 5.5,
+        "ops_ok": 849,
+        "ops_err": 0,
+        "avg_ms": 4.6728
+      },
+      {
+        "t_s": 6.0,
+        "ops_ok": 1104,
+        "ops_err": 0,
+        "avg_ms": 3.6162
+      },
+      {
+        "t_s": 6.5,
+        "ops_ok": 767,
+        "ops_err": 0,
+        "avg_ms": 5.1891
+      },
+      {
+        "t_s": 7.0,
+        "ops_ok": 1457,
+        "ops_err": 0,
+        "avg_ms": 2.76
+      },
+      {
+        "t_s": 7.5,
+        "ops_ok": 990,
+        "ops_err": 0,
+        "avg_ms": 4.0323
+      },
+      {
+        "t_s": 8.0,
+        "ops_ok": 1200,
+        "ops_err": 0,
+        "avg_ms": 3.3141
+      },
+      {
+        "t_s": 8.5,
+        "ops_ok": 1370,
+        "ops_err": 0,
+        "avg_ms": 2.9859
+      }
+    ],
+    "preloaded_keys": 2000,
+    "missing_preloaded_keys_after_restart": 0,
+    "replicas_diverged_or_missing_after_repair": 0,
+    "recovered_with_zero_acked_write_loss": true,
+    "machine": {
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "cpu_count": 8,
+      "mem_total_gib": 3.72,
+      "topology": "all nodes run as separate processes on the same machine, clients on localhost",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    }
+  },
+  "note": "E2, E4, E5, E7 were measured on the 2 vCPU Linux sandbox; E1, E3, E6 were measured later on WSL2 Ubuntu (8 vCPU). Each experiment block carries its own 'machine' field."
 }
