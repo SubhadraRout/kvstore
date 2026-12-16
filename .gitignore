@@ -1,0 +1,11 @@
+build/
+data/
+logs/
+*.pid
+*.o
+*.a
+CMakeUserPresets.json
+.idea/
+.vscode/
+__pycache__/
+*.pyc
