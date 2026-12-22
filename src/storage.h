@@ -24,7 +24,7 @@ bool version_equal(const Entry& a, const Entry& b);
 
 struct StorageOptions {
   std::string data_dir;
-  std::string fsync_policy = "each";  // "each" = fsync every write, "interval" = periodic
+  std::string fsync_policy = "each";  // "each" = fsync every write; "interval" = periodic
   int fsync_interval_ms = 10;
   uint64_t snapshot_wal_bytes = 4ULL * 1024 * 1024;  // snapshot when WAL reaches this size
   uint64_t tombstone_retention_ms = 600000;           // GC tombstones older than this
@@ -55,6 +55,10 @@ class Storage {
   // Number of live (non-tombstone) keys.
   size_t live_keys() const { return live_keys_.load(); }
 
+  // Highest entry timestamp seen on this replica (used to keep coordinator
+  // timestamps above versions written by other nodes).
+  uint64_t max_timestamp() const { return max_ts_.load(); }
+
   void flush();
   void take_snapshot();
   void run_gc();
@@ -76,6 +80,7 @@ class Storage {
   };
 
   size_t stripe_index(const std::string& key) const;
+  void observe_timestamp(uint64_t ts);
   void recover();
   void load_snapshot();
   void replay_wal();
@@ -99,6 +104,7 @@ class Storage {
   mutable std::mutex wal_mu_;
   std::atomic<uint64_t> wal_bytes_{0};
   std::atomic<uint64_t> live_keys_{0};
+  std::atomic<uint64_t> max_ts_{0};
   std::atomic<bool> snapshotting_{false};
   std::atomic<bool> stop_{false};
   std::mutex stop_mu_;
