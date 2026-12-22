@@ -156,10 +156,14 @@ Coordinator::Coordinator(const Config& cfg, Storage* storage, const FailureDetec
       ring_(cfg.nodes, cfg.vnodes) {}
 
 uint64_t Coordinator::next_timestamp() {
-  uint64_t now = wall_now_ms();
+  // Never go below a timestamp already seen on this replica, even if this
+  // coordinator's monotonic bump ran ahead of the wall clock. Otherwise a
+  // delete from a different node could get an older timestamp and lose LWW
+  // to an existing value.
+  uint64_t base = std::max(wall_now_ms(), storage_->max_timestamp());
   uint64_t prev = last_ts_.load();
   for (;;) {
-    uint64_t next = std::max(now, prev + 1);
+    uint64_t next = std::max(base, prev + 1);
     if (last_ts_.compare_exchange_weak(prev, next)) return next;
   }
 }
@@ -361,12 +365,33 @@ std::string Coordinator::get(const std::string& key) {
       }
     }
 
-    // Slow replicas that reply after the read quorum: repair them in the
-    // background so their divergence is fixed without delaying the client.
+    // Slow replicas that reply after the read quorum: repair them without
+    // delaying the client. If every reply has already arrived by the time we
+    // check, repair the late ones inline now (there is nothing to wait for).
+    auto is_stale_line = [newest_copy](const std::string& line) {
+      ReplicaRead rr = parse_replica_get(line);
+      if (rr.kind == ReplicaRead::NotFound) return !newest_copy.tombstone;
+      if (rr.kind == ReplicaRead::Invalid) return false;
+      return !version_equal(rr.entry, newest_copy) && version_newer(newest_copy, rr.entry);
+    };
+    std::vector<FanoutReply> late_now;
     bool all_done = false;
     {
       std::lock_guard<std::mutex> lk(state->mu);
       all_done = (state->done == replicas.size());
+      if (all_done) {
+        for (size_t i = 0; i < replicas.size(); i++) {
+          if (!handled[i] && state->replies[i].ok) late_now.push_back(state->replies[i]);
+        }
+      }
+    }
+    for (const auto& r : late_now) {
+      if (r.node == cfg_.node_id) continue;
+      if (is_stale_line(r.line) &&
+          repair_replica(cfg_, storage_, transport_.get(), r.node, key, newest_copy,
+                         cfg_.request_timeout_ms)) {
+        read_repairs_->fetch_add(1);
+      }
     }
     if (!all_done) {
       Config cfg_copy = cfg_;
@@ -377,7 +402,7 @@ std::string Coordinator::get(const std::string& key) {
       // inline before the quorum wait starts. The thread never touches the
       // coordinator or storage pointers, only copied state and shared_ptrs.
       std::thread([state, handled, replicas, key, newest_copy, cfg_copy, transport, repairs,
-                   timeout]() {
+                   timeout, is_stale_line]() {
         {
           std::unique_lock<std::mutex> lk(state->mu);
           auto deadline =
@@ -394,15 +419,8 @@ std::string Coordinator::get(const std::string& key) {
         }
         for (const auto& r : late) {
           if (r.node == cfg_copy.node_id) continue;
-          ReplicaRead rr = parse_replica_get(r.line);
-          bool stale = false;
-          if (rr.kind == ReplicaRead::NotFound) {
-            stale = !newest_copy.tombstone;
-          } else if (rr.kind != ReplicaRead::Invalid) {
-            stale = !version_equal(rr.entry, newest_copy) && version_newer(newest_copy, rr.entry);
-          }
-          if (stale && repair_replica(cfg_copy, nullptr, transport.get(), r.node, key,
-                                      newest_copy, timeout)) {
+          if (is_stale_line(r.line) && repair_replica(cfg_copy, nullptr, transport.get(), r.node,
+                                                      key, newest_copy, timeout)) {
             repairs->fetch_add(1);
           }
         }
