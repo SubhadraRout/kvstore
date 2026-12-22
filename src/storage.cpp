@@ -143,6 +143,12 @@ Storage::~Storage() {
 
 uint64_t Storage::now_ms() const { return wall_now_ms(); }
 
+void Storage::observe_timestamp(uint64_t ts) {
+  uint64_t cur = max_ts_.load();
+  while (ts > cur && !max_ts_.compare_exchange_weak(cur, ts)) {
+  }
+}
+
 size_t Storage::stripe_index(const std::string& key) const {
   return static_cast<size_t>(hash_string(key) % kStripes);
 }
@@ -196,6 +202,7 @@ void Storage::load_snapshot() {
     e.timestamp = ts;
     e.node_id = std::move(nid);
     e.tombstone = tomb;
+    observe_timestamp(ts);
     auto& stripe = stripes_[stripe_index(key)];
     stripe.map[key] = e;
     if (!tomb) live_keys_++;
@@ -249,6 +256,7 @@ void Storage::replay_wal() {
     e.timestamp = ts;
     e.node_id = std::move(nid);
     e.tombstone = (op == kOpDelete);
+    observe_timestamp(ts);
 
     // Only apply records from the snapshot on (WAL is ordered, but versions
     // may still be stale if writes arrived out of order).
@@ -312,6 +320,7 @@ void Storage::fsync_wal_locked() {
 }
 
 bool Storage::apply(const std::string& key, const Entry& e) {
+  observe_timestamp(e.timestamp);
   auto& stripe = stripes_[stripe_index(key)];
   bool trigger_snapshot = false;
   {
