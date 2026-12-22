@@ -286,15 +286,17 @@ TEST_F(CoordinatorTest, DeleteWritesTombstoneAndRepairsOldValue) {
   }));
 
   EXPECT_EQ(coord->del("k"), "OK");
-  EXPECT_EQ(coord->get("k"), "NOT_FOUND");
   EXPECT_TRUE(storage->get_raw("k")->tombstone);
   EXPECT_EQ(storage->live_keys(), 0u);
 
-  // Resurrect an old value on B (as if B was down during the delete).
-  transport->poke("B", "k", put_entry);
-  // R=3 collects all replies, so the read sees B's old value and repairs it.
+  // R=3 collects all replies before returning, so no background read-repair
+  // thread from an earlier read can race with the stale poke below.
   cfg.read_quorum = 3;
   Coordinator c3(cfg, storage.get(), nullptr, transport);
+  EXPECT_EQ(c3.get("k"), "NOT_FOUND");
+
+  // Resurrect an old value on B (as if B was down during the delete).
+  transport->poke("B", "k", put_entry);
   uint64_t repairs_before = c3.read_repairs();
   EXPECT_EQ(c3.get("k"), "NOT_FOUND");  // read repair pushes the tombstone
   EXPECT_GE(c3.read_repairs(), repairs_before + 1);
