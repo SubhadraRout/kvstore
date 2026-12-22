@@ -279,7 +279,13 @@ def scenario_crash_recovery(build_dir, workdir, args):
         for i in range(100):
             if i % 10 == 0:
                 resp = request(c.port("A"), f"GET k{i}")
-                assert resp == "NOT_FOUND", f"GET deleted k{i}: {resp}"
+                if resp != "NOT_FOUND":
+                    raw = {nid: raw_replica_get(c, nid, f"k{i}") for nid in c.ids}
+                    raise AssertionError(
+                        f"GET deleted k{i}: {resp}; replicas={raw}; "
+                        f"via B={request(c.port('B'), f'GET k{i}')}; "
+                        f"via C={request(c.port('C'), f'GET k{i}')}"
+                    )
             else:
                 resp = request(c.port("A"), f"GET k{i}")
                 assert resp and resp.startswith(f"VALUE value-{i} "), f"k{i}: {resp}"
