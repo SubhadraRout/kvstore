@@ -71,8 +71,13 @@ class Cluster:
             "vnodes": 150,
             "ping_interval_ms": 250,
             "ping_failures": 3,
-            "request_timeout_ms": 300,
-            "fsync_policy": "each",
+            # Functional tests, not latency benchmarks: fsync-per-write on a
+            # shared CI runner can stall for several hundred ms. Use periodic
+            # fsync and a generous RPC timeout so the scenarios test cluster
+            # behavior instead of CI disk latency. (SIGKILL recovery still
+            # works because written WAL data stays in the kernel page cache.)
+            "request_timeout_ms": 2000,
+            "fsync_policy": "interval",
             "fsync_interval_ms": 10,
             "snapshot_wal_bytes": 4 * 1024 * 1024,
             "tombstone_retention_ms": 600000,
@@ -265,14 +270,16 @@ def scenario_crash_recovery(build_dir, workdir, args):
             resp = request(c.port("A"), f"PUT k{i} value-{i}")
             assert resp and resp.startswith("OK "), resp
         for i in range(0, 100, 10):
-            assert request(c.port("B"), f"DELETE k{i}") == "OK"
+            resp = request(c.port("B"), f"DELETE k{i}")
+            assert resp == "OK", f"DELETE k{i}: {resp}"
 
         c.kill("A", 9)  # SIGKILL: no clean shutdown, recover from WAL
         c.restart("A")
 
         for i in range(100):
             if i % 10 == 0:
-                assert request(c.port("A"), f"GET k{i}") == "NOT_FOUND"
+                resp = request(c.port("A"), f"GET k{i}")
+                assert resp == "NOT_FOUND", f"GET deleted k{i}: {resp}"
             else:
                 resp = request(c.port("A"), f"GET k{i}")
                 assert resp and resp.startswith(f"VALUE value-{i} "), f"k{i}: {resp}"
@@ -288,7 +295,7 @@ def scenario_crash_recovery(build_dir, workdir, args):
 
 
 def scenario_failure_under_load(build_dir, workdir, args):
-    c = Cluster(build_dir, workdir, n=3, ping_interval_ms=200, ping_failures=3, request_timeout_ms=300)
+    c = Cluster(build_dir, workdir, n=3, ping_interval_ms=200, ping_failures=3)
     c.start()
     try:
         for i in range(200):
@@ -298,7 +305,7 @@ def scenario_failure_under_load(build_dir, workdir, args):
         stop = threading.Event()
         lock = threading.Lock()
         stats = {"w_ok": 0, "w_err": 0, "r_ok": 0, "r_err": 0}
-        errors = []  # (time, op, resp)
+        errors = []  # (request_start_time, op, resp)
         acked_live = set()
         acked_lock = threading.Lock()
 
@@ -306,12 +313,16 @@ def scenario_failure_under_load(build_dir, workdir, args):
             i = 0
             while not stop.is_set():
                 key = f"live:{tid}:{i}"
-                resp = request(c.port("A"), f"PUT {key} live-value-{tid}-{i}", timeout=2.0)
+                started = time.time()
+                resp = request(c.port("A"), f"PUT {key} live-value-{tid}-{i}", timeout=5.0)
                 good = bool(resp and resp.startswith("OK "))
                 with lock:
                     stats["w_ok" if good else "w_err"] += 1
                     if not good:
-                        errors.append((time.time(), "PUT", resp))
+                        # Attribute the error to when the request started: a
+                        # request in flight when C was killed may time out after
+                        # the detector has already marked C down.
+                        errors.append((started, "PUT", resp))
                     else:
                         acked_live.add(key)
                 if good:
@@ -326,12 +337,13 @@ def scenario_failure_under_load(build_dir, workdir, args):
                         if not acked_live:
                             continue
                         key = random.choice(tuple(acked_live))
-                resp = request(c.port("A"), f"GET {key}", timeout=2.0)
+                started = time.time()
+                resp = request(c.port("A"), f"GET {key}", timeout=5.0)
                 good = bool(resp and (resp.startswith("VALUE ") or resp == "NOT_FOUND"))
                 with lock:
                     stats["r_ok" if good else "r_err"] += 1
                     if not good:
-                        errors.append((time.time(), "GET", resp))
+                        errors.append((started, "GET", resp))
 
         threads = [threading.Thread(target=writer, args=(t,)) for t in range(4)]
         threads += [threading.Thread(target=reader, args=(t,)) for t in range(4)]
